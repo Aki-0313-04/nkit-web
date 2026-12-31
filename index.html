@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nkit · 设计工具库</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px Arial,"Microsoft YaHei",sans-serif;text-align:center;display:flex;flex-direction:column;min-height:100svh}header{display:flex;align-items:center;justify-content:space-between;margin:1vw 3.4vw 0;background:#df006f;color:white;padding:0 3vw;height:clamp(52px,5vw,82px);border-radius:1.6vw;font:bold clamp(30px,3.4vw,58px) Arial;letter-spacing:-.045em}button,input{font:inherit;border:none;border-radius:50px;padding:.85em 1.6em}button{background:#ef5000;color:white;font-weight:bold;cursor:pointer}button:hover{filter:brightness(.92)}header button{background:transparent;font: bold clamp(16px,1.5vw,26px) Arial;padding:10px 0}main{margin:auto 0;padding:1.2vw 0 .3vw}h1{font-size:clamp(54px,min(6.6vw,10vh),120px);line-height:1.1;letter-spacing:-.04em;margin:0;color:black;-webkit-text-stroke:.025em}p{color:#454962;line-height:1.5;font-size:clamp(17px,1.85vw,32px);margin:.65em 0}form{display:flex;gap:12px;justify-content:center;font-size:clamp(15px,1.55vw,26px)}input{min-width:0;width:clamp(240px,29vw,550px);background:#f1eeee;color:#302538}input:focus{outline:2px solid #df006f;outline-offset:2px}#statusText:empty{margin:0}#gate h1{font-size:clamp(34px,min(6.6vw,10vh),120px)}small{display:block;margin-top:10px;color:#454962;font-size:clamp(13px,1.2vw,20px)}img{width:100%;display:block}dialog{max-width:min(480px,92vw);border:0;border-radius:24px;padding:30px;text-align:left}dialog p{font-size:16px;line-height:1.8}dialog::backdrop{background:#14002588}#launch{font-size:20px;background:#df006f}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:white}#back{position:fixed;bottom:10px;right:10px;font-size:13px;background:#300e47}
+@media(max-width:650px){header{margin-top:12px;border-radius:18px;padding:0 20px}main{padding:35px 0}form{margin:20px auto;flex-direction:column;width:85%}input{width:100%}#gate h1{font-size:min(13vw,64px)}body{overflow-x:hidden}img{width:160%;margin-left:-30%}}
+</style>
+<header>Nkit<button onclick="document.querySelector('dialog').showModal()">关于</button></header>
+<main><section id="gate"><h1>好工具，<br>源于日常。</h1><p>收集创作中的实际需求，<br>做一些轻便、好用的在线工具。</p>
+<form><input type="text" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="通行密码" placeholder="输入通行密码" required autocomplete="off"><button>进入工具箱</button></form><small id="statusText" role="status"></small></section>
+<section id="tools" hidden><h1>设计工具库</h1><p>选择样机，贴入设计，导出效果图。</p><button id="launch">MockupLab　智能样机库　↗</button><small id="progressText" role="status"></small><button style="background:white;color:#51425e" onclick="location.reload()">退出并锁定</button></section></main>
+<img src="hero.png" alt="粉色 n 拱门内，橙色阶梯通向日落">
+<dialog aria-label="免责声明"><h2>关于 Nkit · 免责声明</h2><p>Nkit 是一个非营利性的个人测试网站，免费提供自研设计工具，供学习、交流和功能测试使用。</p><p>工具仍在测试中，可能出现显示偏差、导出失败或服务中断。请自行备份原始文件，并在交付或印刷前核对效果。</p><p>请仅使用你有权使用的素材。样机及相关素材的权利归各自权利人所有。本站免费开放测试不代表授予商业使用许可，商用前请核实授权范围。</p><button onclick="this.closest('dialog').close()">我知道了</button></dialog>
+<script>
+const get=id=>document.getElementById(id),s=crypto.subtle
+async function bytes(name){const r=await fetch(name+'.bin');if(!r.ok)throw Error();return new Uint8Array(await r.arrayBuffer())}
+async function openFile(name,key){const data=await bytes(name);return s.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12))}
+let key,html
+document.querySelector('form').onsubmit=async e=>{
+e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button'),input=form.querySelector('input')
+btn.disabled=true;get('statusText').textContent='正在验证…'
+try{const secret=await s.importKey('raw',new TextEncoder().encode(input.value),'PBKDF2',false,['deriveKey'])
+key=await s.deriveKey({name:'PBKDF2',salt:await bytes('salt'),iterations:600000,hash:'SHA-256'},secret,{name:'AES-GCM',length:256},false,['decrypt'])
+html=new TextDecoder().decode(await openFile('lab',key));input.value='';get('gate').hidden=true;get('tools').hidden=false}
+catch(err){get('statusText').textContent=err.name==='OperationError'?'通行密码不正确，请重新输入。':'验证失败，请刷新后重试。';input.select()}finally{btn.disabled=false}}
+const urls={}
+get('launch').onclick=async function(){
+this.disabled=true;const out=get('progressText')
+try{for(let i=1;i<=58;i+=4){out.textContent='正在加载样机 '+(i-1)+' / 58'
+await Promise.all(Array.from({length:Math.min(4,59-i)},async(_,j)=>{let n=i+j;urls[n]??=URL.createObjectURL(new Blob([await openFile(n,key)],{type:'image/png'}))}))}
+const frame=document.createElement('iframe');frame.title='MockupLab';frame.srcdoc=html.replace(/assets\/mockup-(\d+)\.png/g,(_,n)=>urls[+n])
+const back=document.createElement('button');back.id='back';back.textContent='返回 Nkit';back.onclick=()=>{frame.remove();back.remove()};document.body.append(frame,back);out.textContent=''
+}catch{out.textContent='样机加载失败，请重试。'}finally{this.disabled=false}}
+</script></html>
+
+
